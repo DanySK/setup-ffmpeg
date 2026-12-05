@@ -1,0 +1,85 @@
+name: Setup FFmpeg (package managers and containers)
+description: >-
+  Install ffmpeg and ffprobe on Linux, macOS (Intel and Apple Silicon) and Windows runners,
+  using only long-lived sources: a static-build container image on Linux, Homebrew on macOS,
+  Chocolatey on Windows.
+author: Danilo Pianini
+branding:
+  icon: film
+  color: green
+
+inputs:
+  version:
+    description: >-
+      FFmpeg version to install, or "latest". Linux: any tag of the mwader/static-ffmpeg image
+      (e.g. "9.1", "9.0.2"). Windows: any Chocolatey ffmpeg package version (e.g. "8.0.1").
+      macOS: only "latest" is available from Homebrew; other values produce a warning.
+    default: latest
+  linux-image:
+    description: Container image providing static /ffmpeg and /ffprobe binaries on Linux.
+    default: mwader/static-ffmpeg
+
+outputs:
+  version:
+    description: The first line of `ffmpeg -version` after installation.
+    value: ${{ steps.verify.outputs.version }}
+  path:
+    description: Directory containing the ffmpeg and ffprobe executables.
+    value: ${{ steps.verify.outputs.path }}
+
+runs:
+  using: composite
+  steps:
+    - name: Install ffmpeg on Linux (static binaries from a container image)
+      if: runner.os == 'Linux'
+      shell: bash
+      env:
+        VERSION: ${{ inputs.version }}
+        IMAGE: ${{ inputs.linux-image }}
+      run: |
+        set -euo pipefail
+        dest="$RUNNER_TOOL_CACHE/ffmpeg-static/$VERSION/$RUNNER_ARCH"
+        mkdir -p "$dest"
+        docker pull --quiet "$IMAGE:$VERSION"
+        id="$(docker create "$IMAGE:$VERSION")"
+        trap 'docker rm "$id" > /dev/null' EXIT
+        docker cp --quiet "$id:/ffmpeg" "$dest/ffmpeg"
+        docker cp --quiet "$id:/ffprobe" "$dest/ffprobe"
+        echo "$dest" >> "$GITHUB_PATH"
+
+    - name: Install ffmpeg on macOS (Homebrew)
+      if: runner.os == 'macOS'
+      shell: bash
+      env:
+        VERSION: ${{ inputs.version }}
+        HOMEBREW_NO_AUTO_UPDATE: '1'
+        HOMEBREW_NO_INSTALL_CLEANUP: '1'
+        HOMEBREW_NO_INSTALLED_DEPENDENTS_CHECK: '1'
+      run: |
+        set -euo pipefail
+        if [ "$VERSION" != latest ]; then
+          echo "::warning::Homebrew only provides the latest ffmpeg; ignoring version '$VERSION' on macOS."
+        fi
+        brew install ffmpeg
+
+    - name: Install ffmpeg on Windows (Chocolatey)
+      if: runner.os == 'Windows'
+      shell: pwsh
+      env:
+        VERSION: ${{ inputs.version }}
+      run: |
+        $chocoArgs = @('install', 'ffmpeg', '-y', '--no-progress')
+        if ($env:VERSION -ne 'latest') { $chocoArgs += @('--version', $env:VERSION) }
+        choco @chocoArgs
+        if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+    - name: Verify ffmpeg and ffprobe
+      id: verify
+      shell: bash
+      run: |
+        set -euo pipefail
+        ffprobe -hide_banner -version > /dev/null
+        version="$(ffmpeg -hide_banner -version | head -n 1)"
+        echo "$version"
+        echo "version=$version" >> "$GITHUB_OUTPUT"
+        echo "path=$(dirname "$(command -v ffmpeg)")" >> "$GITHUB_OUTPUT"

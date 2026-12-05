@@ -1,0 +1,100 @@
+name: CI
+
+on:
+  push:
+    branches-ignore:
+      - 'renovate/**'
+  pull_request:
+  workflow_dispatch:
+  schedule:
+    # every source is external (image registry, Homebrew, Chocolatey): catch upstream breakage weekly
+    - cron: '23 5 * * 1'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.event.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ ubuntu-24.04, ubuntu-24.04-arm, macos-26, macos-15-intel, windows-2022 ]
+        version: [ latest ]
+        include:
+          - os: ubuntu-24.04
+            version: '9.0.2'
+          - os: windows-2022
+            version: '8.0.1'
+    runs-on: ${{ matrix.os }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Setup FFmpeg
+        id: ffmpeg
+        uses: ./
+        with:
+          version: ${{ matrix.version }}
+      - name: Check the reported version
+        shell: bash
+        env:
+          REQUESTED: ${{ matrix.version }}
+          REPORTED: ${{ steps.ffmpeg.outputs.version }}
+        run: |
+          echo "requested: $REQUESTED, reported: $REPORTED, path: ${{ steps.ffmpeg.outputs.path }}"
+          if [ "$REQUESTED" != latest ] && [[ "$REPORTED" != *"version $REQUESTED"* && "$REPORTED" != *"version n$REQUESTED"* ]]; then
+            echo "::error::requested ffmpeg $REQUESTED but got: $REPORTED"
+            exit 1
+          fi
+      - name: Encode and probe a test clip
+        shell: bash
+        run: |
+          set -euo pipefail
+          ffmpeg -v error -f lavfi -i testsrc2=size=320x240:rate=30:duration=2 \
+            -f lavfi -i sine=frequency=440:duration=2 -c:v libx264 -c:a aac -shortest test.mp4
+          ffprobe -v error -show_entries format=duration -of csv=p=0 test.mp4
+  release:
+    needs:
+      - test
+    runs-on: ubuntu-24.04
+    concurrency:
+      # Only one release job at a time per branch
+      group: release-${{ github.event.number || github.ref }}
+    if: >-
+      github.event_name == 'push'
+      && !github.event.repository.fork
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # a token of a user exempt from the branch ruleset, so the release commit can be pushed
+          token: ${{ secrets.DEPLOYMENT_TOKEN }}
+      - name: Find the version of Node from package.json
+        id: node-version
+        run: echo "version=$(jq -r .engines.node package.json)" >> "$GITHUB_OUTPUT"
+      - name: Install Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ steps.node-version.outputs.version }}
+      - name: Semantic Release
+        env:
+          GITHUB_TOKEN: ${{ secrets.DEPLOYMENT_TOKEN }}
+        run: |
+          npm ci
+          npx semantic-release
+  success:
+    runs-on: ubuntu-24.04
+    needs:
+      - test
+      - release
+    if: >-
+      always() && (
+        contains(join(needs.*.result, ','), 'failure')
+        || !contains(join(needs.*.result, ','), 'cancelled')
+      )
+    steps:
+      - name: Verify that there were no failures
+        run: ${{ !contains(join(needs.*.result, ','), 'failure') }}
