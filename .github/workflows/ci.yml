@@ -6,9 +6,7 @@ on:
       - 'renovate/**'
   pull_request:
   workflow_dispatch:
-  schedule:
-    # every source is external (image registry, Homebrew, Chocolatey): catch upstream breakage weekly
-    - cron: '23 5 * * 1'
+  workflow_call:
 
 permissions:
   contents: read
