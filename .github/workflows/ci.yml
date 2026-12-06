@@ -20,10 +20,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ ubuntu-24.04, ubuntu-24.04-arm, macos-26, macos-26-intel, windows-2022 ]
+        os: [ ubuntu-26.04, ubuntu-26.04-arm, macos-26, macos-26-intel, windows-2022 ]
         version: [ latest ]
         include:
-          - os: ubuntu-24.04
+          - os: ubuntu-26.04
             version: '9.0.2'
           - os: windows-2022
             version: '8.0.1'
@@ -57,7 +57,7 @@ jobs:
   release:
     needs:
       - test
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     concurrency:
       # Only one release job at a time per branch
       group: release-${{ github.event.number || github.ref }}
@@ -84,7 +84,7 @@ jobs:
           npm ci
           npx semantic-release
   success:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     needs:
       - test
       - release
