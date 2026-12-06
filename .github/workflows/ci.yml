@@ -20,12 +20,12 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ ubuntu-26.04, ubuntu-26.04-arm, macos-26, macos-26-intel, windows-2022 ]
+        os: [ ubuntu-26.04, ubuntu-26.04-arm, macos-26, macos-26-intel, windows-2025 ]
         version: [ latest ]
         include:
           - os: ubuntu-26.04
             version: '9.0.2'
-          - os: windows-2022
+          - os: windows-2025
             version: '8.0.1'
     runs-on: ${{ matrix.os }}
     steps:
