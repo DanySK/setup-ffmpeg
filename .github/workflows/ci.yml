@@ -57,7 +57,7 @@ jobs:
   release:
     needs:
       - test
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     concurrency:
       # Only one release job at a time per branch
       group: release-${{ github.event.number || github.ref }}
@@ -84,7 +84,7 @@ jobs:
           npm ci
           npx semantic-release
   success:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     needs:
       - test
       - release
