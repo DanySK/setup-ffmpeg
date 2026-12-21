@@ -7,7 +7,8 @@ Guidance for coding agents working in this repository.
 `setup-ffmpeg` is a **composite GitHub Action** (`action.yml`) that installs `ffmpeg` and `ffprobe` on GitHub-hosted runners, using only long-lived sources:
 
 - **Linux** (x64, arm64): pulls the `mwader/static-ffmpeg` image (overridable via the `linux-image` input), copies `/ffmpeg` and `/ffprobe` out of a stopped container into `$RUNNER_TOOL_CACHE/ffmpeg-static/<version>/<arch>`, and adds that directory to `$GITHUB_PATH`.
-- **macOS** (Apple Silicon, Intel): `brew install ffmpeg`. Only the latest version is available; any other `version` produces a warning, not a failure.
+- **macOS** (Apple Silicon only): `brew install ffmpeg`. Only the latest version is available; any other `version` produces a warning, not a failure.
+   A non-zero exit from brew is tolerated if `brew list --versions ffmpeg` shows ffmpeg installed (brew also fails on unrelated link conflicts in build-only dependencies). Intel macOS is unsupported and absent from CI: Homebrew dropped Intel bottles, so everything builds from source; the action only warns there.
 - **Windows**: `choco install ffmpeg`, with `--version` when `version` is not `latest`.
 - A final cross-platform `bash` step verifies both binaries and sets the `version` and `path` outputs.
 

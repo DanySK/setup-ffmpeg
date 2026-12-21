@@ -1,6 +1,6 @@
 name: Setup FFmpeg (package managers and containers)
 description: >-
-  Install ffmpeg and ffprobe on Linux, macOS (Intel and Apple Silicon) and Windows runners,
+  Install ffmpeg and ffprobe on Linux, macOS (Apple Silicon) and Windows runners,
   using only long-lived sources: a static-build container image on Linux, Homebrew on macOS,
   Chocolatey on Windows.
 author: Danilo Pianini
@@ -60,7 +60,19 @@ runs:
         if [ "$VERSION" != latest ]; then
           echo "::warning::Homebrew only provides the latest ffmpeg; ignoring version '$VERSION' on macOS."
         fi
-        brew install ffmpeg
+        if [ "$RUNNER_ARCH" = X64 ]; then
+          echo "::warning::Intel macOS is not supported: Homebrew no longer ships bottles for it, so ffmpeg and its dependencies build from source (slow and fragile)."
+        fi
+        # brew exits non-zero for problems unrelated to ffmpeg, e.g. failing to link a build-only dependency over files the runner image already has.
+        # Accept the result if ffmpeg itself got installed: the verify step below checks that the binaries actually run.
+        if ! brew install ffmpeg; then
+          if brew list --versions ffmpeg > /dev/null; then
+            echo "::warning::brew install ffmpeg reported errors, but ffmpeg is installed; continuing."
+          else
+            echo "::error::brew install ffmpeg failed and ffmpeg is not installed."
+            exit 1
+          fi
+        fi
 
     - name: Install ffmpeg on Windows (Chocolatey)
       if: runner.os == 'Windows'

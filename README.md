@@ -5,7 +5,7 @@ A GitHub Action that installs `ffmpeg` and `ffprobe` on Linux, macOS and Windows
 | Runner | Source | Version selectable |
 |---|---|---|
 | Linux (x64, arm64) | static binaries copied out of the [`mwader/static-ffmpeg`](https://hub.docker.com/r/mwader/static-ffmpeg) container image | yes: any image tag (`9.1`, `9.0.2`, …) |
-| macOS (Apple Silicon, Intel) | [Homebrew](https://formulae.brew.sh/formula/ffmpeg) | no: always the latest |
+| macOS (Apple Silicon) | [Homebrew](https://formulae.brew.sh/formula/ffmpeg) | no: always the latest |
 | Windows | [Chocolatey](https://community.chocolatey.org/packages/ffmpeg) | yes: any package version (`9.1.0`, `8.0.1`, …) |
 
 On Linux the binaries run directly on the runner, so later steps simply call `ffmpeg`. Jobs don't need to run in a container, and you aren't stuck with the ffmpeg version your Ubuntu release packages.
@@ -47,8 +47,9 @@ With a specific version (applies on Linux and Windows; macOS warns and installs 
 ## Notes
 
 - **Speed:** the Linux install is a container pull and two file copies, a few seconds. Homebrew and Chocolatey take longer, typically up to a couple of minutes.
+- **Intel macOS** is not supported: since September 2026 Homebrew no longer builds bottles for it, so `brew install ffmpeg` compiles ffmpeg and about twenty dependencies from source, which takes around an hour and often fails. The action still runs there, with a warning.
 - **winget** would be preferable on Windows, but GitHub's Windows images don't ship it, and bootstrapping it adds a fragile step. Chocolatey is preinstalled.
-- CI exercises the action on Ubuntu (x64 and arm64), macOS (Apple Silicon and Intel) and Windows, with pinned versions on Linux and Windows. It also runs weekly to catch changes in the upstream sources.
+- CI exercises the action on Ubuntu (x64 and arm64), macOS (Apple Silicon) and Windows, with pinned versions on Linux and Windows. It also runs weekly to catch changes in the upstream sources.
 
 ## Releases
 
